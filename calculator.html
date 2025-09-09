@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Calculator</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for a better look and feel */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Disable tap highlight on mobile */
+        }
+        .calculator-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 1rem;
+        }
+        /* Style for the calculator buttons for a tactile feel */
+        .btn {
+            transition: all 0.1s ease-in-out;
+        }
+        /* Class added via JS for the press animation */
+        .btn-pressed {
+            transform: scale(0.95);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        /* Custom class to make the '0' button span two columns */
+        .col-span-2 {
+            grid-column: span 2 / span 2;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 flex items-center justify-center min-h-screen">
+
+    <div class="calculator-container bg-slate-800 text-white w-full max-w-sm mx-auto rounded-2xl shadow-2xl p-6 border-4 border-slate-700">
+        
+        <!-- Display Screen -->
+        <div class="display bg-slate-900 rounded-lg p-4 mb-6 text-right">
+            <!-- Calculation History -->
+            <div id="history" class="text-slate-400 text-xl font-light h-6 mb-2 truncate" aria-live="polite"></div>
+            <input type="text" id="display" class="w-full bg-transparent text-5xl font-light tracking-wider border-0 outline-none text-white" readonly placeholder="0">
+        </div>
+
+        <!-- Calculator Buttons -->
+        <div class="buttons calculator-grid">
+            <button data-action="clear" class="btn text-2xl bg-rose-500 hover:bg-rose-600 rounded-lg p-4">AC</button>
+            <button data-action="delete" class="btn text-2xl bg-slate-700 hover:bg-slate-600 rounded-lg p-4">DEL</button>
+            <button data-operator="%" class="btn text-2xl bg-slate-700 hover:bg-slate-600 rounded-lg p-4">%</button>
+            <button data-operator="/" class="btn text-2xl bg-amber-500 hover:bg-amber-600 rounded-lg p-4">÷</button>
+
+            <button data-number="7" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">7</button>
+            <button data-number="8" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">8</button>
+            <button data-number="9" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">9</button>
+            <button data-operator="*" class="btn text-2xl bg-amber-500 hover:bg-amber-600 rounded-lg p-4">×</button>
+
+            <button data-number="4" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">4</button>
+            <button data-number="5" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">5</button>
+            <button data-number="6" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">6</button>
+            <button data-operator="-" class="btn text-2xl bg-amber-500 hover:bg-amber-600 rounded-lg p-4">-</button>
+
+            <button data-number="1" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">1</button>
+            <button data-number="2" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">2</button>
+            <button data-number="3" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">3</button>
+            <button data-operator="+" class="btn text-2xl bg-amber-500 hover:bg-amber-600 rounded-lg p-4">+</button>
+
+            <button data-number="0" class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4 col-span-2">0</button>
+            <button data-number="." class="btn text-2xl bg-slate-600 hover:bg-slate-500 rounded-lg p-4">.</button>
+            <button data-action="equals" class="btn text-2xl bg-emerald-500 hover:bg-emerald-600 rounded-lg p-4">=</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const display = document.getElementById('display');
+            const historyDisplay = document.getElementById('history');
+            const buttons = document.querySelector('.buttons');
+
+            let currentInput = '0';
+            let firstOperand = null;
+            let operator = null;
+            let shouldResetScreen = false;
+
+            function updateDisplay() {
+                display.value = currentInput;
+            }
+
+            function inputNumber(number) {
+                if (shouldResetScreen) {
+                    currentInput = number;
+                    shouldResetScreen = false;
+                } else {
+                    currentInput = currentInput === '0' ? number : currentInput + number;
+                }
+            }
+
+            function inputDecimal() {
+                if (shouldResetScreen) {
+                    currentInput = '0.';
+                    shouldResetScreen = false;
+                    return;
+                }
+                if (!currentInput.includes('.')) {
+                    currentInput += '.';
+                }
+            }
+
+            function handleOperator(nextOperator) {
+                const inputValue = parseFloat(currentInput);
+
+                if (operator && shouldResetScreen) {
+                    operator = nextOperator;
+                    return;
+                }
+
+                if (firstOperand === null && !isNaN(inputValue)) {
+                    firstOperand = inputValue;
+                } else if (operator) {
+                    try {
+                        const result = calculate(firstOperand, inputValue, operator);
+                        historyDisplay.textContent = `${firstOperand} ${getOperatorSymbol(operator)} ${inputValue} =`;
+                        currentInput = `${parseFloat(result.toPrecision(15))}`;
+                        firstOperand = result;
+                    } catch (error) {
+                        currentInput = "Error";
+                        historyDisplay.textContent = '';
+                        shouldResetScreen = true;
+                        firstOperand = null;
+                        operator = null;
+                        return; // Exit on error
+                    }
+                }
+
+                operator = nextOperator;
+                shouldResetScreen = true;
+            }
+
+            function calculate(a, b, op) {
+                switch (op) {
+                    case '+': return a + b;
+                    case '-': return a - b;
+                    case '*': return a * b;
+                    case '/': 
+                        if (b === 0) {
+                            throw new Error("Division by zero");
+                        }
+                        return a / b;
+                    case '%': return a % b;
+                    default: return b;
+                }
+            }
+            
+            function resetCalculator() {
+                currentInput = '0';
+                firstOperand = null;
+                operator = null;
+                shouldResetScreen = false;
+                historyDisplay.textContent = '';
+            }
+            
+            function deleteLast() {
+                if (shouldResetScreen) return;
+                currentInput = currentInput.slice(0, -1);
+                if (currentInput.length === 0) {
+                    currentInput = '0';
+                }
+            }
+            
+            function getOperatorSymbol(op) {
+                const symbols = { '*': '×', '/': '÷' };
+                return symbols[op] || op;
+            }
+
+            buttons.addEventListener('click', (event) => {
+                const { target } = event;
+                if (!target.matches('button')) return;
+
+                // Add animation class
+                target.classList.add('btn-pressed');
+                setTimeout(() => target.classList.remove('btn-pressed'), 100);
+
+                const { dataset } = target;
+
+                if (dataset.number === '.') {
+                    inputDecimal();
+                } else if (dataset.number) {
+                    inputNumber(dataset.number);
+                } else if (dataset.operator) {
+                    handleOperator(dataset.operator);
+                } else if (dataset.action === 'equals') {
+                     if (operator && firstOperand !== null) {
+                        handleOperator(operator);
+                        operator = null; 
+                     }
+                } else if (dataset.action === 'clear') {
+                    resetCalculator();
+                } else if (dataset.action === 'delete') {
+                    deleteLast();
+                }
+                
+                updateDisplay();
+            });
+
+            document.addEventListener('keydown', (event) => {
+                const { key } = event;
+                let targetButton;
+
+                if (key >= '0' && key <= '9' || key === '.') {
+                    targetButton = document.querySelector(`[data-number="${key}"]`);
+                } else if (['+', '-', '*', '/', '%'].includes(key)) {
+                    targetButton = document.querySelector(`[data-operator="${key}"]`);
+                } else if (key === 'Enter' || key === '=') {
+                    targetButton = document.querySelector('[data-action="equals"]');
+                } else if (key === 'Backspace') {
+                    targetButton = document.querySelector('[data-action="delete"]');
+                } else if (key === 'Escape') {
+                    targetButton = document.querySelector('[data-action="clear"]');
+                }
+
+                if (targetButton) {
+                    event.preventDefault();
+                    targetButton.click();
+                }
+            });
+
+            updateDisplay();
+        });
+    </script>
+
+</body>
+</html>
+
